@@ -1,78 +1,70 @@
-# Team 09 — Movie Ticket Booking & Seat Allocation System
+# CineBook — Movie Ticket Booking & Seat Allocation System
 
-A BookMyShow-inspired college mini-project prototype built with Flask, MySQL and InnoDB.
+This repository keeps **two separate editions** of the Team 09 CineBook project:
 
-## Features
-- Customer registration and login with password hashing
-- Movie catalogue and movie details
-- Theatre, screen and showtime listing
-- Interactive seat selection with available/booked status
-- Multi-seat booking and booking history
-- Cancellation with seat release while retaining booking history
-- Admin dashboard to add movies and schedule shows
-- InnoDB transaction and show-row locking to serialize booking attempts
-- Unique current allocation key `(show_id, seat_id)` to prevent duplicate seat allocation
+1. **Streamlit + Aiven edition** — the original working Streamlit application, preserved under `streamlit/` and intended for the existing Aiven MySQL database.
+2. **Flask edition** — the Flask application at the repository root, restored from the supplied Team 09 ZIP and intended for its own compatible MySQL schema.
 
-## Requirements
-- Python 3.10+
-- MySQL 8.0+
-- MySQL Workbench or MySQL command line
+These editions are kept separate because they use different application frameworks and different database schemas.
 
-## Setup (Windows CMD)
-```cmd
-REM Run these commands from the cloned repository root.
-py -m venv venv
-venv\Scripts\activate
-python -m pip install -r requirements.txt
+## Repository layout
+
+```text
+.
+├── app.py                    # Flask application
+├── requirements.txt          # Flask dependencies
+├── schema.sql                # Flask ZIP edition schema only
+├── templates/                 # Flask Jinja templates
+├── static/                    # Flask CSS and JavaScript
+└── streamlit/
+    ├── streamlit_app.py       # Original Streamlit application
+    ├── requirements.txt       # Streamlit dependencies
+    └── README.md              # Streamlit + Aiven setup
 ```
 
-## Database
-1. Open MySQL Workbench.
-2. Open your local MySQL connection.
-3. Open `schema.sql` and execute the whole script.
-4. The script creates database `movie_booking`, sample movies, one demo theatre, one screen, 40 seats and a sample future show.
+## A. Run the Streamlit + Aiven edition
 
-## Configure database
-Set these variables in the same CMD window (replace the password):
-```cmd
-set DB_HOST=localhost
-set DB_PORT=3306
-set DB_USER=root
-set DB_PASSWORD=YOUR_MYSQL_PASSWORD
-set DB_NAME=movie_booking
-set SECRET_KEY=change-this-to-a-long-random-value
+Use this edition to continue running the existing Streamlit app against your current Aiven database.
+
+From the repository root, on Windows PowerShell:
+
+```powershell
+python -m venv .venv-streamlit
+.\.venv-streamlit\Scripts\Activate.ps1
+pip install -r streamlit/requirements.txt
+streamlit run streamlit/streamlit_app.py
 ```
 
-## Create the first admin account
-Register a normal account through the website, then run this SQL in Workbench:
-```sql
-USE movie_booking;
-UPDATE users SET role='admin' WHERE email='your-email@example.com';
-```
-Public registration intentionally cannot create admin accounts.
+Configure the Aiven connection and SSL CA certificate in `streamlit/.streamlit/secrets.toml` locally, or in Streamlit Community Cloud → App Settings → Secrets. See [streamlit/README.md](streamlit/README.md) for the required settings.
 
-## Run
-```cmd
+## B. Run the Flask edition
+
+From the repository root:
+
+```powershell
+python -m venv .venv-flask
+.\.venv-flask\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
 python app.py
 ```
-Open `http://127.0.0.1:5000`.
 
-## Demo flow
-1. Register a customer.
-2. Log in.
-3. Open Interstellar.
-4. Choose the sample show.
-5. Select one or more seats and confirm.
-6. Open My Bookings to view or cancel.
-7. For admin features, promote a registered account using the SQL above, log out and log in again.
+Then open `http://127.0.0.1:5000`. Configure the Flask database variables in `.env` before running it.
 
-## Important architecture mapping
-- E1: users, movies, theatres, screens, seats and show master data
-- E2: show-specific seat availability display
-- E3: transaction-safe booking, cancellation and booking history
-- E4: currently represented by show listings and can be extended with deterministic alternatives/recommendations
+The root `schema.sql` belongs only to the Flask ZIP edition and is intended for a separate compatible MySQL database.
 
-## Concurrency note
-The booking endpoint starts an InnoDB transaction, locks the show row using `SELECT ... FOR UPDATE`, rechecks the requested seats, inserts booking history and current seat allocations, then commits. The primary key `(show_id, seat_id)` is an additional database-level safeguard. Cancellation deletes only the current allocation rows and preserves historical `booking_seats`.
+## Database safety — read before running SQL
 
-This is a college-project prototype, not a production ticketing/payment platform. It uses simulated payment confirmation. Add CSRF protection, rate limiting, stronger secret management, production deployment settings and payment-provider integration before any public deployment.
+The two editions do **not** share an identical schema:
+
+- Streamlit edition: existing Aiven schema, including `booking_seats` and its allocation status values.
+- Flask edition: ZIP schema, including its own seat allocation table and constraints.
+
+**Do not execute the root `schema.sql` against the existing Aiven `movie_booking` database.** It is not a migration and may conflict with the tables used by the working Streamlit application. Do not place database passwords, CA private material, or Streamlit secrets in GitHub.
+
+## Notes
+
+- Keep Streamlit and Flask dependencies in their respective requirements files.
+- Use separate virtual environments to avoid dependency conflicts.
+- The Flask edition is an academic prototype. Review security controls and test it before any public deployment.
+- The Streamlit edition's existing booking flow uses database transactions and row locking; keep the live Aiven schema unchanged unless a reviewed migration and backup are prepared.
