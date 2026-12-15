@@ -20,7 +20,7 @@ A BookMyShow-inspired college mini-project prototype built with Flask, MySQL and
 
 ## Setup (Windows CMD)
 ```cmd
-cd movie_booking_bms
+REM Run these commands from the cloned repository root.
 py -m venv venv
 venv\Scripts\activate
 python -m pip install -r requirements.txt
