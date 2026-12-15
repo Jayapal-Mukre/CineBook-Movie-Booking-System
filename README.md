@@ -1,13 +1,78 @@
-CineBook — Streamlit + MySQL
+# Team 09 — Movie Ticket Booking & Seat Allocation System
 
-Streamlit adaptation of the CineBook movie-ticket booking system.
+A BookMyShow-inspired college mini-project prototype built with Flask, MySQL and InnoDB.
 
-Features: registration/login, movie catalogue, showtimes, seat selection, transactional bookings, cancellation, admin movie creation and show scheduling.
+## Features
+- Customer registration and login with password hashing
+- Movie catalogue and movie details
+- Theatre, screen and showtime listing
+- Interactive seat selection with available/booked status
+- Multi-seat booking and booking history
+- Cancellation with seat release while retaining booking history
+- Admin dashboard to add movies and schedule shows
+- InnoDB transaction and show-row locking to serialize booking attempts
+- Unique current allocation key `(show_id, seat_id)` to prevent duplicate seat allocation
 
-Database compatibility: this targets the newer schema used by the latest CineBook Flask app: users.status, movies.status='Active', shows.status='Scheduled' with base_price, bookings.booking_reference and booked_at, and booking_seats.allocation_status values Held/Booked/Released. The older schema.sql from the original ZIP is incompatible. Do not import it over your existing database. Back up and verify the live movie_booking schema first.
+## Requirements
+- Python 3.10+
+- MySQL 8.0+
+- MySQL Workbench or MySQL command line
 
-Local run: pip install -r requirements.txt; streamlit run streamlit_app.py.
+## Setup (Windows CMD)
+```cmd
+REM Run these commands from the cloned repository root.
+py -m venv venv
+venv\Scripts\activate
+python -m pip install -r requirements.txt
+```
 
-Streamlit Community Cloud settings: repository Jayapal-Mukre/CineBook-Movie-Booking-System; branch main; main file streamlit_app.py. Add DB_HOST, DB_PORT, DB_USER, DB_PASSWORD and DB_NAME in App settings → Secrets. Streamlit Cloud cannot connect to MySQL running only on your laptop's localhost. Use a reachable cloud MySQL service and provider-required TLS settings.
+## Database
+1. Open MySQL Workbench.
+2. Open your local MySQL connection.
+3. Open `schema.sql` and execute the whole script.
+4. The script creates database `movie_booking`, sample movies, one demo theatre, one screen, 40 seats and a sample future show.
 
-Admin: register an account, then run UPDATE users SET role='admin' WHERE email='your-admin-email@example.com'; in MySQL. The app records demo bookings and does not process real payments. Never commit real secrets; rotate any password previously exposed in source code/chat.
+## Configure database
+Set these variables in the same CMD window (replace the password):
+```cmd
+set DB_HOST=localhost
+set DB_PORT=3306
+set DB_USER=root
+set DB_PASSWORD=YOUR_MYSQL_PASSWORD
+set DB_NAME=movie_booking
+set SECRET_KEY=change-this-to-a-long-random-value
+```
+
+## Create the first admin account
+Register a normal account through the website, then run this SQL in Workbench:
+```sql
+USE movie_booking;
+UPDATE users SET role='admin' WHERE email='your-email@example.com';
+```
+Public registration intentionally cannot create admin accounts.
+
+## Run
+```cmd
+python app.py
+```
+Open `http://127.0.0.1:5000`.
+
+## Demo flow
+1. Register a customer.
+2. Log in.
+3. Open Interstellar.
+4. Choose the sample show.
+5. Select one or more seats and confirm.
+6. Open My Bookings to view or cancel.
+7. For admin features, promote a registered account using the SQL above, log out and log in again.
+
+## Important architecture mapping
+- E1: users, movies, theatres, screens, seats and show master data
+- E2: show-specific seat availability display
+- E3: transaction-safe booking, cancellation and booking history
+- E4: currently represented by show listings and can be extended with deterministic alternatives/recommendations
+
+## Concurrency note
+The booking endpoint starts an InnoDB transaction, locks the show row using `SELECT ... FOR UPDATE`, rechecks the requested seats, inserts booking history and current seat allocations, then commits. The primary key `(show_id, seat_id)` is an additional database-level safeguard. Cancellation deletes only the current allocation rows and preserves historical `booking_seats`.
+
+This is a college-project prototype, not a production ticketing/payment platform. It uses simulated payment confirmation. Add CSRF protection, rate limiting, stronger secret management, production deployment settings and payment-provider integration before any public deployment.
